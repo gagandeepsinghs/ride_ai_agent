@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ride AI Agent Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root {
+            --primary: #e65100;
+            --primary-hover: #bf360c;
+            --text-main: #333333;
+            --text-muted: #666666;
+            --border-color: rgba(0,0,0,0.08);
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            /* Vibrant premium gradient background */
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            background-size: cover;
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Glassmorphism utility for panels */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+        }
+
+        .sidebar {
+            width: 260px;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            border-right: 1px solid var(--border-color);
+        }
+        
+        .sidebar-bottom {
+            margin-top: auto;
+            background: linear-gradient(135deg, #fff8e1 0%, #ffe0b2 100%);
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(230, 81, 0, 0.1);
+        }
+        .car-anim-wrapper {
+            position: relative;
+            height: 30px;
+            margin-bottom: 10px;
+            border-bottom: 2px dashed #ffb74d;
+            overflow: hidden;
+        }
+        .car-anim-icon {
+            position: absolute;
+            bottom: -2px;
+            left: -30px;
+            color: var(--primary);
+            font-size: 20px;
+            animation: drive 4s linear infinite;
+        }
+        @keyframes drive {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(220px); }
+        }
+        .sidebar-bottom h4 { color: #d84315; font-size: 13px; margin-bottom: 4px; }
+        .sidebar-bottom p { font-size: 11px; color: #555; margin-bottom: 10px; line-height: 1.3; }
+        .sidebar-bottom button {
+            background: var(--primary); color: #fff; border: none; border-radius: 20px; padding: 6px 15px; font-size: 11px; font-weight: bold; cursor: pointer; transition: 0.2s;
+        }
+        .sidebar-bottom button:hover { background: var(--primary-hover); transform: scale(1.05); }
+
+        .logo {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .new-ride-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 10px rgba(230, 81, 0, 0.3);
+            transition: 0.2s;
+        }
+        .new-ride-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(230, 81, 0, 0.4);
+        }
+        .nav-menu {
+            list-style: none;
+            flex: 1;
+        }
+        .nav-menu li {
+            padding: 12px 15px;
+            margin-bottom: 5px;
+            border-radius: 8px;
+            color: var(--text-muted);
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            transition: 0.2s;
+        }
+        .nav-menu li.active {
+            background: rgba(230, 81, 0, 0.1);
+            color: var(--primary);
+            font-weight: 600;
+        }
+        .nav-menu li:hover:not(.active) {
+            background: rgba(0,0,0,0.04);
+        }
+
+        /* --- Main Content --- */
+        .main-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        /* Top Header */
+        .top-header {
+            height: 70px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 30px;
+        }
+        .greeting h1 {
+            font-size: 22px;
+            color: var(--text-main);
+        }
+        .greeting p {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .voice-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255,255,255,0.6);
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 13px;
+        }
+        .voice-controls select {
+            border: none;
+            background: transparent;
+            outline: none;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        /* Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 20px;
+            padding: 20px 30px;
+            height: calc(100vh - 70px);
+            overflow: hidden;
+        }
+
+        /* --- Chat Section --- */
+        .chat-section {
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .msg-wrapper {
+            display: flex;
+            gap: 15px;
+            max-width: 85%;
+        }
+        .msg-wrapper.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .user .avatar { background: #d32f2f; color: white; }
+        .bot .avatar { background: var(--primary); color: white; }
+        
+        .msg-bubble {
+            padding: 15px 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.5;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .user .msg-bubble {
+            background: #fff3e0;
+            color: #333;
+            border-top-right-radius: 4px;
+        }
+        .bot .msg-bubble {
+            background: white;
+            color: #333;
+            border-top-left-radius: 4px;
+        }
+
+        .chat-input {
+            padding: 15px 20px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            background: rgba(255,255,255,0.6);
+        }
+        .chat-input input {
+            flex: 1;
+            padding: 12px 20px;
+            border: 1px solid #ddd;
+            border-radius: 25px;
+            outline: none;
+            font-size: 14px;
+            background: white;
+        }
+        .send-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.2s;
+            box-shadow: 0 2px 5px rgba(230, 81, 0, 0.4);
+        }
+        .send-btn:hover { background: var(--primary-hover); transform: scale(1.05); }
+
+        /* --- Right Panel (Map & Info) --- */
+        .info-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+        .map-placeholder {
+            background: #e0e0e0;
+            height: 250px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            position: relative;
+            z-index: 1;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .ride-options {
+            border-radius: 12px;
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        .ride-card {
+            background: rgba(255,255,255,0.9);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+            transition: transform 0.2s;
+        }
+        .ride-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.08);
+        }
+        .ride-card.recommended {
+            border: 2px solid #4caf50;
+            background: #f1f8e9;
+        }
+        .ride-info h4 { margin-bottom: 5px; color: #333; }
+        .ride-info p { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+        .ride-price { font-weight: bold; font-size: 18px; color: #333; }
+        
+        /* Loading animation */
+        .typing { display: flex; gap: 4px; padding: 10px; }
+        .dot { width: 6px; height: 6px; background: #999; border-radius: 50%; animation: blink 1.4s infinite both; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+
+        /* --- Responsive Design --- */
+        @media (max-width: 1024px) {
+            .dashboard-grid { grid-template-columns: 1fr; height: auto; }
+            .chat-section { height: 600px; }
+            .main-wrapper { overflow-y: auto; }
+        }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; height: auto; overflow-y: auto; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border-color); padding: 15px; }
+            .logo { margin-bottom: 15px; }
+            .new-ride-btn { margin-bottom: 15px; }
+            .nav-menu { display: flex; overflow-x: auto; gap: 10px; }
+            .nav-menu li { white-space: nowrap; margin-bottom: 0; }
+            .top-header { height: auto; padding: 15px; flex-direction: column; align-items: flex-start; gap: 15px; }
+            .header-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+            .dashboard-grid { display: flex; flex-direction: column; padding: 15px; height: auto; overflow: visible; }
+            .chat-section { height: 60vh; }
+            .msg-wrapper { max-width: 95%; }
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- Sidebar -->
+    <aside class="sidebar glass-panel">
+        <div class="logo">
+            <i class="fa-solid fa-car"></i> RIDE AI
+        </div>
+        <button class="new-ride-btn" onclick="location.reload()"><i class="fa-solid fa-plus"></i> New Ride</button>
+        <ul class="nav-menu">
+            <li class="active" onclick="switchTab(this, 'dashboard')"><i class="fa-solid fa-house"></i> Dashboard</li>
+            <li onclick="showHistory(this)"><i class="fa-solid fa-clock-rotate-left"></i> History</li>
+            <li onclick="showSavedPlaces(this)"><i class="fa-solid fa-bookmark"></i> Saved Places</li>
+            <li><i class="fa-solid fa-wallet"></i> Wallet</li>
+            <li><i class="fa-solid fa-gear"></i> Settings</li>
+        </ul>
+
+        <!-- Animated Promo Area -->
+        <div class="sidebar-bottom">
+            <div class="car-anim-wrapper">
+                <i class="fa-solid fa-car-side car-anim-icon"></i>
+            </div>
+            <h4>Ride Pass</h4>
+            <p>Save up to 20% on every ride with our monthly plan.</p>
+            <button>Get Pass</button>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-wrapper">
+        <header class="top-header glass-panel">
+            <div class="greeting">
+                <h1>Hello, User! 👋</h1>
+                <p>Where would you like to go today?</p>
+            </div>
+            <div class="header-actions">
+                <div class="voice-controls">
+                    <input type="checkbox" id="mute-voice" title="Mute Voice">
+                    <i class="fa-solid fa-volume-high"></i>
+                    <select id="voice-select">
+                        <option value="female">Female Voice</option>
+                        <option value="male">Male Voice</option>
+                    </select>
+                </div>
+                <div style="background:rgba(255,255,255,0.7); padding:8px 15px; border-radius:20px; font-size:13px; font-weight:600; box-shadow: 0 2px 5px rgba(0,0,0,0.05);"><i class="fa-solid fa-sun" style="color:orange;"></i> 31°C Sunny</div>
+            </div>
+        </header>
+
+        <div class="dashboard-grid">
+            <!-- Chat Area -->
+            <section class="chat-section glass-panel">
+                <div class="messages" id="chat-box">
+                    <div class="msg-wrapper bot">
+                        <div class="avatar"><i class="fa-solid fa-robot"></i></div>
+                        <div class="msg-bubble">
+                            I am your smart ride assistant. I can help you find the best and cheapest rides. <br><br>
+                            <i>Example: "I want to go from Sector 67 Mohali to Chandigarh Airport using the cheapest ride."</i>
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-input">
+                    <i class="fa-solid fa-paperclip" style="color:#999; cursor:pointer;"></i>
+                    <input type="text" id="prompt" placeholder="Type your ride request..." onkeypress="handleEnter(event)">
+                    <button class="send-btn" onclick="sendRequest()"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+            </section>
+
+            <!-- Info Area -->
+            <section class="info-section">
+                <!-- Map Container -->
+                <div id="map" class="map-placeholder"></div>
+                
+                <div class="ride-options glass-panel">
+                    <h3 id="panel-title" style="margin-bottom: 15px; display:flex; justify-content:space-between; font-size:15px; color:#e65100;">
+                        <span><i class="fa-solid fa-car-side"></i> Ride Options</span>
+                    </h3>
+                    <div id="dynamic-ride-options">
+                        <p style="color:#888; font-size:13px; text-align:center; margin-top:30px;">Request a ride to see live options here.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // --- Map Setup ---
+        let map;
+        let routeLayer;
+        let markers = [];
+
+        function initMap() {
+            map = L.map('map').setView([30.7333, 76.7794], 11);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+        }
+        document.addEventListener('DOMContentLoaded', initMap);
+
+        function renderMapRoute(pickup_coords, dest_coords, route_geometry) {
+            if (routeLayer) map.removeLayer(routeLayer);
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+            if (!pickup_coords || !dest_coords) return;
+            
+            const pLat = pickup_coords.lat || pickup_coords[1];
+            const pLng = pickup_coords.lng || pickup_coords[0];
+            const dLat = dest_coords.lat || dest_coords[1];
+            const dLng = dest_coords.lng || dest_coords[0];
+            
+            const pMarker = L.marker([pLat, pLng]).addTo(map).bindPopup('Pickup').openPopup();
+            const dMarker = L.marker([dLat, dLng]).addTo(map).bindPopup('Destination');
+            markers.push(pMarker, dMarker);
+            
+            if (route_geometry && route_geometry.length > 0) {
+                const routeLatLngs = route_geometry.map(coord => [coord[1], coord[0]]);
+                routeLayer = L.polyline(routeLatLngs, {color: '#e65100', weight: 5}).addTo(map);
+            } else {
+                const latlngs = [ [pLat, pLng], [dLat, dLng] ];
+                routeLayer = L.polyline(latlngs, {color: '#e65100', weight: 4, dashArray: '5, 10'}).addTo(map);
+            }
+            map.fitBounds(routeLayer.getBounds(), {padding: [30, 30]});
+        }
+
+        // --- Web Speech API Setup ---
+        let synth = window.speechSynthesis;
+        let availableVoices = [];
+
+        function populateVoiceList() { availableVoices = synth.getVoices(); }
+        populateVoiceList();
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = populateVoiceList;
+        }
+
+        function speakText(text) {
+            if (document.getElementById('mute-voice').checked) return;
+            synth.cancel();
+            let utterThis = new SpeechSynthesisUtterance(text);
+            const voicePreference = document.getElementById('voice-select').value;
+            let selectedVoice = availableVoices.find(v => 
+                voicePreference === 'female' ? 
+                (v.name.includes('Female') || v.name.includes('Zira')) : 
+                (v.name.includes('Male') || v.name.includes('David'))
+            );
+            if (selectedVoice) utterThis.voice = selectedVoice;
+            synth.speak(utterThis);
+        }
+
+        // --- Chat Logic & History ---
+        async function sendRequest() {
+            const input = document.getElementById('prompt');
+            const message = input.value.trim();
+            if (!message) return;
+
+            addMessage(message, 'user');
+            input.value = '';
+            const loadingId = addTypingIndicator();
+
+            try {
+                const response = await fetch('/ride/recommend', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+                const data = await response.json();
+                document.getElementById(loadingId).remove();
+                
+                if (response.ok) {
+                    const formattedChat = `
+                        <div style="font-weight:600; margin-bottom:10px;">I found the best ride options for you!</div>
+                        <div>📍 <b>From:</b> ${data.pickup}</div>
+                        <div>🏁 <b>To:</b> ${data.destination}</div>
+                        <div style="margin-top:10px; font-size:13px; color:#555;">
+                            📏 Distance: ${data.distance} &nbsp;|&nbsp; ⏱️ Time: ${data.duration}
+                        </div>
+                    `;
+                    addMessage(formattedChat, 'bot', true);
+                    
+                    updateRideOptions(data);
+                    saveToHistory(data);
+
+                    if (data.pickup_coords && data.dest_coords) {
+                        renderMapRoute(data.pickup_coords, data.dest_coords, data.route_geometry);
+                    }
+                    speakText(`I found the best ride options for you. From ${data.pickup} to ${data.destination}. The recommended ride is ${data.recommended}.`);
+                } else {
+                    addMessage("Error: " + (data.detail || "Something went wrong."), 'bot');
+                }
+            } catch (err) {
+                document.getElementById(loadingId).remove();
+                addMessage("Error connecting to server.", 'bot');
+            }
+        }
+
+        // --- Local Storage History ---
+        function saveToHistory(data) {
+            let history = JSON.parse(localStorage.getItem('rideHistory') || '[]');
+            // Extract best fare
+            const bestFare = data.rides.find(r => r.provider === data.recommended)?.fare || data.rides[0]?.fare || 0;
+            
+            history.unshift({
+                date: new Date().toLocaleString(),
+                pickup: data.pickup,
+                destination: data.destination,
+                price: bestFare,
+                recommended: data.recommended
+            });
+            if(history.length > 20) history.pop();
+            localStorage.setItem('rideHistory', JSON.stringify(history));
+        }
+
+        function showHistory(element) {
+            document.querySelectorAll('.nav-menu li').forEach(li => li.classList.remove('active'));
+            element.classList.add('active');
+            document.getElementById('panel-title').innerHTML = `<span><i class="fa-solid fa-clock-rotate-left"></i> Ride History</span>`;
+            
+            const container = document.getElementById('dynamic-ride-options');
+            let history = JSON.parse(localStorage.getItem('rideHistory') || '[]');
+            
+            if (history.length === 0) {
+                container.innerHTML = `<p style="color:#888; font-size:13px; text-align:center; margin-top:30px;">No previous rides found.</p>`;
+                return;
+            }
+
+            let html = '';
+            history.forEach(item => {
+                html += `
+                    <div class="ride-card">
+                        <div class="ride-info" style="width: 100%;">
+                            <h4 style="margin-bottom:8px; color: #e65100;">${item.recommended}</h4>
+                            <p><b>From:</b> ${item.pickup}</p>
+                            <p><b>To:</b> ${item.destination}</p>
+                            <div style="display:flex; justify-content:space-between; margin-top:8px;">
+                                <span style="font-size:11px; color:#888;">${item.date}</span>
+                                <span style="font-weight:bold; color:#333;">₹${item.price}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function showSavedPlaces(element) {
+            document.querySelectorAll('.nav-menu li').forEach(li => li.classList.remove('active'));
+            element.classList.add('active');
+            document.getElementById('panel-title').innerHTML = `<span><i class="fa-solid fa-bookmark"></i> Saved Places</span>`;
+            
+            const container = document.getElementById('dynamic-ride-options');
+            container.innerHTML = `
+                <div class="ride-card">
+                    <div class="ride-info">
+                        <h4><i class="fa-solid fa-house" style="color:#e65100;"></i> Home</h4>
+                        <p>Sector 67, Mohali</p>
+                    </div>
+                </div>
+                <div class="ride-card">
+                    <div class="ride-info">
+                        <h4><i class="fa-solid fa-briefcase" style="color:#e65100;"></i> Office</h4>
+                        <p>Chandigarh IT Park</p>
+                    </div>
+                </div>
+                <div class="ride-card">
+                    <div class="ride-info">
+                        <h4><i class="fa-solid fa-plane" style="color:#e65100;"></i> Airport</h4>
+                        <p>Chandigarh International Airport</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function switchTab(element, tab) {
+            document.querySelectorAll('.nav-menu li').forEach(li => li.classList.remove('active'));
+            element.classList.add('active');
+            document.getElementById('panel-title').innerHTML = `<span><i class="fa-solid fa-car-side"></i> Ride Options</span>`;
+            document.getElementById('dynamic-ride-options').innerHTML = `<p style="color:#888; font-size:13px; text-align:center; margin-top:30px;">Request a ride to see live options here.</p>`;
+        }
+
+        function updateRideOptions(data) {
+            // Switch tab to dashboard visually if not already
+            document.querySelectorAll('.nav-menu li').forEach(li => li.classList.remove('active'));
+            document.querySelector('.nav-menu li:first-child').classList.add('active');
+            document.getElementById('panel-title').innerHTML = `<span><i class="fa-solid fa-car-side"></i> Ride Options</span>`;
+
+            const container = document.getElementById('dynamic-ride-options');
+            let html = '';
+            if (data.rides && data.rides.length > 0) {
+                data.rides.forEach(ride => {
+                    const isRecommended = ride.provider === data.recommended;
+                    html += `
+                        <div class="ride-card ${isRecommended ? 'recommended' : ''}">
+                            <div class="ride-info">
+                                <h4>${isRecommended ? '⭐ ' : ''}${ride.provider}</h4>
+                                <p>${data.duration} • ${data.distance}</p>
+                                ${isRecommended ? `<p style="color:#4caf50; font-weight:bold; margin-top:4px;">Recommended: ${data.reason}</p>` : ''}
+                            </div>
+                            <div class="ride-price">₹${ride.fare}</div>
+                        </div>
+                    `;
+                });
+            }
+            container.innerHTML = html;
+        }
+
+        // --- Chat UI Helpers ---
+        function addMessage(text, sender, isHtml=false) {
+            const box = document.getElementById('chat-box');
+            const wrapper = document.createElement('div');
+            wrapper.className = `msg-wrapper ${sender}`;
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.innerHTML = sender === 'user' ? '<i class="fa-solid fa-user"></i>' : '<i class="fa-solid fa-robot"></i>';
+            const bubble = document.createElement('div');
+            bubble.className = 'msg-bubble';
+            if (isHtml) bubble.innerHTML = text; 
+            else bubble.innerText = text;
+            wrapper.appendChild(avatar);
+            wrapper.appendChild(bubble);
+            box.appendChild(wrapper);
+            box.scrollTop = box.scrollHeight;
+            return wrapper.id = 'msg-' + Date.now();
+        }
+
+        function addTypingIndicator() {
+            const box = document.getElementById('chat-box');
+            const wrapper = document.createElement('div');
+            wrapper.className = `msg-wrapper bot`;
+            wrapper.id = 'typing-' + Date.now();
+            wrapper.innerHTML = `
+                <div class="avatar"><i class="fa-solid fa-robot"></i></div>
+                <div class="msg-bubble" style="padding:10px;">
+                    <div class="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+                </div>
+            `;
+            box.appendChild(wrapper);
+            box.scrollTop = box.scrollHeight;
+            return wrapper.id;
+        }
+
+        function handleEnter(e) { if (e.key === 'Enter') sendRequest(); }
+    </script>
+</body>
+</html>
